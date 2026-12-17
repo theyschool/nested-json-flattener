@@ -9,7 +9,9 @@ const rows = JSON.parse(readFileSync(inDir + '/' + name, 'utf8'));
 
 const NEEDS_QUOTE = /[",\n\r]/;
 function esc(s) {
-  if (!NEEDS_QUOTE.test(s)) return s;
+  // Most cells are short plain strings; the regex test is the fast path,
+  // and empty strings skip it entirely.
+  if (s === '' || !NEEDS_QUOTE.test(s)) return s;
   return '"' + (s.includes('"') ? s.replaceAll('"', '""') : s) + '"';
 }
 
@@ -59,6 +61,8 @@ const perm = new Array(colNames.length);
 for (let i = 0; i < sorted.length; i++) perm[colIndex[sorted[i]]] = i;
 
 const ncols = sorted.length;
+// One reusable cell row: fill('') per record beats allocating per row
+// when the column count is large and most rows are sparse.
 const cells = new Array(ncols);
 const parts = new Array(rows.length + 1);
 parts[0] = sorted.map(esc).join(',') + '\n';
